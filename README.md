@@ -4,7 +4,7 @@
   
 ![Minitoys Logo](https://via.placeholder.com/200x80/FF6B35/FFFFFF?text=Minitoys)
 
-[![Version](https://img.shields.io/badge/version-1.7.10-blue.svg)](https://github.com/merakisystem/minitoys/releases)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](https://github.com/merakisystem/minitoys/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE.md)
 [![Angular](https://img.shields.io/badge/Angular-19+-red.svg)](https://angular.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
@@ -1034,11 +1034,11 @@ npm install
 
 ---
 
-[![Version](https://img.shields.io/badge/Minitoys-v1.7.10-success?style=for-the-badge)](https://github.com/merakisystem/minitoys/releases)
+[![Version](https://img.shields.io/badge/Minitoys-v1.0.2-success?style=for-the-badge)](https://github.com/merakisystem/minitoys/releases)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE.md)
 [![Built with Angular](https://img.shields.io/badge/Built%20with-Angular%2019-red?style=for-the-badge&logo=angular)](https://angular.io/)
 
-**📦 Minitoys v1.7.10** | Última actualización: Julio 2025
+**📦 Minitoys v1.0.2** | Última actualización: Julio 2025
 
 [⬆️ Volver al inicio](#-minitoys---sistema-de-gestión-de-inventarios)
 

@@ -81,6 +81,11 @@ export class FormasPagoComponent implements OnInit {
     this.showModal = false;
   }
 
+  porcentajeComision(formaPago: FormaPago): number {
+    const factor = Number(formaPago.comision ?? 1);
+    return Number.isFinite(factor) ? Math.max(0, (factor - 1) * 100) : 0;
+  }
+
   private showConfirmDialog(title: string, message: string): Promise<boolean> {
     return new Promise((resolve) => {
       if (confirm(`${title}\n${message}`)) {

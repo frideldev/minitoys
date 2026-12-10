@@ -57,11 +57,6 @@ export class InventarioModalComponent implements OnInit, OnChanges {
       if (this.item) {
         this.currentImageUrl = this.normalizeImageUrl(this.item.imagen);
         this.inventarioForm.patchValue({ ...this.item, tipo: 'producto' }, { emitEvent: false });
-        if (this.isEdit) {
-          this.inventarioForm.get('stock_global_actual')?.disable({ emitEvent: false });
-        } else {
-          this.inventarioForm.get('stock_global_actual')?.enable({ emitEvent: false });
-        }
       } else {
         this.currentImageUrl = null;
         this.inventarioForm.reset(this.emptyProduct());

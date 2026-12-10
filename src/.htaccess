@@ -1,7 +1,15 @@
-RewriteEngine On
-RewriteBase /
+Options -MultiViews
+DirectoryIndex index.html
 
-# Redirect all requests to index.html for Angular SPA routing
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.html [L]
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Leave API requests and existing files/directories to their own handlers.
+    RewriteRule ^api(?:/|$) - [L,NC]
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Serve Angular's app shell without changing the requested URL.
+    RewriteRule ^ index.html [L]
+</IfModule>

@@ -5,20 +5,41 @@
             <app-topbar tipo="reportes"></app-topbar>
            
             <!-- Reports Header -->
-            <div class="flex justify-between items-center mb-6">
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
                 <div>
                     <h1 class="text-2xl font-bold text-brand-orange">Ventas del Día</h1>
                     <p class="text-sm text-gray-600 mt-1">{{ fechaHoy }}</p>
                 </div>
-                <button 
-                    (click)="abrirModalCierre()"
-                    [disabled]="isCajaCerrada"
-                    [class]="isCajaCerrada ? 
-                        'bg-gray-400 text-gray-600 cursor-not-allowed py-2 px-4 rounded-lg flex items-center' : 
-                        'bg-brand-orange text-white py-2 px-4 rounded-lg flex items-center hover:bg-orange-600 transition-colors'">
-                    <i class="fas fa-cash-register mr-2"></i> 
-                    {{ isCajaCerrada ? 'Caja Cerrada' : 'Cierre de Caja Diario' }}
-                </button>
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label for="fecha-reporte" class="block text-xs font-medium text-gray-600 mb-1">
+                            Consultar otro día
+                        </label>
+                        <input
+                            id="fecha-reporte"
+                            type="date"
+                            [value]="fechaSeleccionada()"
+                            (change)="cambiarFecha($any($event.target).value)"
+                            class="border border-gray-300 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                            aria-label="Fecha del reporte de ventas"
+                        >
+                    </div>
+                    @if (esFechaSeleccionadaHoy) {
+                        <button 
+                            (click)="abrirModalCierre()"
+                            [disabled]="isCajaCerrada"
+                            [class]="isCajaCerrada ? 
+                                'bg-gray-400 text-gray-600 cursor-not-allowed py-2 px-4 rounded-lg flex items-center' : 
+                                'bg-brand-orange text-white py-2 px-4 rounded-lg flex items-center hover:bg-orange-600 transition-colors'">
+                            <i class="fas fa-cash-register mr-2"></i> 
+                            {{ isCajaCerrada ? 'Caja Cerrada' : 'Cierre de Caja Diario' }}
+                        </button>
+                    } @else {
+                        <span class="text-xs text-gray-500 py-2">
+                            El cierre de caja está disponible solo para hoy.
+                        </span>
+                    }
+                </div>
             </div>
 
             <!-- Stats Cards -->

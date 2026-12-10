@@ -8,11 +8,10 @@ export const authGuard: CanActivateFn = (route, state) => {
 
   if (authService.isAuthenticated()) {
     return true;
-   
   }
 
-  // Redirect to login page
-  router.navigate(['/landing']);
-  return false;
+  return router.createUrlTree(['/landing'], {
+    queryParams: { returnUrl: state.url }
+  });
 };
 

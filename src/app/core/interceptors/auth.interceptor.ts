@@ -15,8 +15,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      // 401 = token expirado / no válido  |  403 = sin permisos (también puede indicar sesión caída)
-      if (error.status === 401 || error.status === 403) {
+      // 403 means the authenticated user lacks permission; it is not a logout condition.
+      if (error.status === 401) {
         authStateService.handleAuthError(error);
       }
       return throwError(() => error);

@@ -116,6 +116,17 @@ describe('ReportesComponent', () => {
       expect(typeof component.fechaHoy).toBe('string');
       expect(component.fechaHoy.length).toBeGreaterThan(0);
     });
+
+    it('loads the selected date and filters completed sales by that date', () => {
+      component.cambiarFecha('2025-10-03');
+      ventasSig.set([
+        makeVenta({ id: 1, recogido: true, fecha: '2025-10-03T12:00:00' }),
+        makeVenta({ id: 2, recogido: true, fecha: '2025-10-02T12:00:00' }),
+      ]);
+
+      expect(cajaMock.cargarVentasDelDia).toHaveBeenCalledWith('2025-10-03');
+      expect(component.ventasCompletadasDelDia().map(venta => venta.id)).toEqual([1]);
+    });
   });
 
   // ── determinarTipoVenta ───────────────────────────────────────────────────

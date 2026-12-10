@@ -1,7 +1,7 @@
 import { Component, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthStateService } from '../../auth/services/auth-state.service';
 
 @Component({
@@ -14,6 +14,7 @@ import { AuthStateService } from '../../auth/services/auth-state.service';
 export class InicioComponent {
   private authState = inject(AuthStateService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
 
   loginForm: FormGroup = this.fb.group({
@@ -30,9 +31,16 @@ export class InicioComponent {
       console.log('Current state:', currentState);
       
       if (currentState.status === 'success' && currentState.user) {
-        this.router.navigate(['/users']);
+        this.router.navigateByUrl(this.getPostLoginUrl());
       }
     });
+  }
+
+  private getPostLoginUrl(): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    return returnUrl?.startsWith('/') && !returnUrl.startsWith('//')
+      ? returnUrl
+      : '/users';
   }
 
   onSubmit() {

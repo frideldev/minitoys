@@ -109,8 +109,16 @@
                   <span class="text-gray-600 text-sm">Descuento</span>
                   <span class="font-medium">Bs {{ descuento() | number:'1.2-2' }}</span>
                 </div>
+                @if (selectedFormaPago) {
+                  <div class="flex justify-between py-2 border-b border-gray-200">
+                    <span class="text-gray-600 text-sm">
+                      Comisión ({{ comisionPorcentaje() | number:'1.2-2' }}%)
+                    </span>
+                    <span class="font-medium">Bs {{ comisionMonto() | number:'1.2-2' }}</span>
+                  </div>
+                }
                 <div class="flex justify-between py-2 font-bold text-lg">
-                  <span>TOTAL</span>
+                  <span>TOTAL A COBRAR</span>
                   <span class="text-brand-orange">Bs {{ total() | number:'1.2-2' }}</span>
                 </div>
               </div>

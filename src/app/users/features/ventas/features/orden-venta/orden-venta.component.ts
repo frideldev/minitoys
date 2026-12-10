@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild, inject, computed } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ViewChild, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { TopbarComponent } from '../../../../../shared/ui/layout/topbar/topbar.component';
@@ -47,6 +47,12 @@ export class OrdenVentaComponent implements OnInit {
   readonly ordenState = inject(OrdenVentaStateService);
 
   protected formasPagoState = this.formasPagoStateService.state;
+  private readonly defaultFormaPagoEffect = effect(() => {
+    const formasPago = this.formasPagoState().formasPago;
+    if (formasPago.length && !this.ordenForm.get('forma_pago_id')?.value) {
+      this.seleccionarEfectivoPredeterminado();
+    }
+  });
 
   ordenForm: FormGroup = this.fb.group({
     cliente_id: ['', Validators.required],
@@ -73,10 +79,32 @@ export class OrdenVentaComponent implements OnInit {
   mostrarVisorRecibo = false;
   ventaIdParaRecibo: number | null = null;
 
-  readonly descuento = computed(() => Number(this.ordenForm.get('descuento')?.value) || 0);
-  readonly total = computed(() =>
-    Math.max(0, Number((this.ordenState.totalOrden() - this.descuento()).toFixed(2)))
-  );
+  subtotal(): number {
+    return this.ordenState.totalOrden();
+  }
+
+  descuento(): number {
+    return Number(this.ordenForm.get('descuento')?.value) || 0;
+  }
+
+  comisionPorcentaje(): number {
+    return (this.comisionFactor() - 1) * 100;
+  }
+
+  comisionMonto(): number {
+    const baseComision = Math.max(0, this.subtotal() - this.descuento());
+    return Number((baseComision * (this.comisionFactor() - 1)).toFixed(2));
+  }
+
+  total(): number {
+    const totalSinComision = Math.max(0, this.subtotal() - this.descuento());
+    return Number((totalSinComision + this.comisionMonto()).toFixed(2));
+  }
+
+  private comisionFactor(): number {
+    const factor = Number(this.selectedFormaPago?.comision);
+    return Number.isFinite(factor) && factor >= 1 ? factor : 1;
+  }
 
   get selectedFormaPago() {
     const id = Number(this.ordenForm.get('forma_pago_id')?.value);
@@ -143,8 +171,18 @@ export class OrdenVentaComponent implements OnInit {
   limpiarOrden(): void {
     this.ordenState.clear();
     this.ordenForm.reset({ descuento: 0, adelanto: 0 });
+    this.seleccionarEfectivoPredeterminado();
     this.selectedCliente = null;
     this.restaurarClienteGenerico();
+  }
+
+  private seleccionarEfectivoPredeterminado(): void {
+    const efectivo = this.formasPagoState().formasPago.find(fp =>
+      fp.activo && fp.id != null && (fp.nombre || '').toLowerCase().includes('efectivo')
+    );
+    if (efectivo) {
+      this.ordenForm.patchValue({ forma_pago_id: String(efectivo.id) });
+    }
   }
 
   private restaurarClienteGenerico(): void {
@@ -234,6 +272,7 @@ export class OrdenVentaComponent implements OnInit {
       this.ordenState.clear();
       this.orderCompleted.emit();
       this.ordenForm.reset({ descuento: 0, adelanto: 0 });
+      this.seleccionarEfectivoPredeterminado();
       this.selectedCliente = null;
       this.restaurarClienteGenerico();
       if (result.preventaId) {

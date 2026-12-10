@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CategoriasStateService } from '../../../../../admin/services/categorias-state.service';
 import { LugarStateService } from '../../../../../admin/services/lugar-state.service';
@@ -84,5 +85,37 @@ describe('InventarioModalComponent', () => {
     component.onSubmit();
 
     expect(savedItems).toHaveSize(0);
+  });
+
+  it('allows editing and submits the current stock when updating a product', () => {
+    component.isEdit = true;
+    component.item = {
+      tipo: 'producto',
+      codigo: 'PROD-001',
+      descripcion: 'Muñeca',
+      id_lugar: 3,
+      categoria_id: 4,
+      sub_categoria_id: 5,
+      id_sucursal: 1,
+      stock_global_actual: 8,
+      stock_global_minimo: 2,
+      precioCompra: 12.5,
+      precioVenta: 21.99,
+      visibilidad: 1,
+      actualizacion: '2026-10-07'
+    };
+    component.ngOnChanges({
+      item: new SimpleChange(null, component.item, true)
+    });
+
+    expect(component.inventarioForm.get('stock_global_actual')?.enabled).toBeTrue();
+    component.inventarioForm.get('stock_global_actual')?.setValue(12);
+    const savedItems: Array<{ tipo: 'producto'; data: FormData }> = [];
+    component.saveItem.subscribe(item => savedItems.push(item));
+
+    component.onSubmit();
+
+    expect(savedItems.length).toBe(1);
+    expect(savedItems[0].data.get('stock_global_actual')).toBe('12');
   });
 });

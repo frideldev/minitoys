@@ -222,6 +222,16 @@ describe('CajaDiariaService', () => {
     });
   });
 
+  describe('anularVenta', () => {
+    it('should delete the sale using the supported venta endpoint', () => {
+      service.anularVenta(22).subscribe();
+
+      const req = httpMock.expectOne(`${environment.API_URL}/venta/22`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+  });
+
   describe('getAllCajas', () => {
     it('should fetch all cajas with pagination', () => {
       const mockResponse = [

@@ -20,7 +20,6 @@ export class AuthStateService {
   private authService = inject(AuthService);
   private router = inject(Router);
   private loginSubject = new Subject<{username: string, password: string}>();
-  private initSubject = new Subject<void>();
 
   private initialState: State = {
     user: null,
@@ -31,16 +30,12 @@ export class AuthStateService {
   state = signalSlice({
     initialState: this.initialState,
     sources: [
-      // Initialize from localStorage
-      (state) => this.initSubject.pipe(
-        map(() => {
-          const user = this.authService.getCurrentUser();
-          return {
-            user,
-            status: user ? 'success' as const : 'idle' as const,
-            error: null
-          };
-        })
+      (state) => of(this.authService.getCurrentUser()).pipe(
+        map(user => ({
+          user,
+          status: user ? 'success' as const : 'idle' as const,
+          error: null
+        }))
       ),
       // Login flow
       (state) => this.loginSubject.pipe(
@@ -79,15 +74,6 @@ export class AuthStateService {
     }
   });
 
-  constructor() {
-    // Initialize state from localStorage on service creation
-    this.initializeFromStorage();
-  }
-
-  initializeFromStorage() {
-    this.initSubject.next();
-  }
-
   login(username: string, password: string) {
     this.loginSubject.next({ username, password });
   }
@@ -97,7 +83,10 @@ export class AuthStateService {
   }
 
   getCurrentUser(): User | null {
-    return this.state().user;
+    const currentState = this.state();
+    return currentState.status === 'idle'
+      ? this.authService.getCurrentUser()
+      : currentState.user;
   }
 
   /**
@@ -105,7 +94,7 @@ export class AuthStateService {
    * Si no es válido, cierra sesión automáticamente
    */
   validateUserAndRedirect(): boolean {
-    const currentUser = this.getCurrentUser();
+     const currentUser = this.getCurrentUser();
     
     if (!currentUser) {
       console.warn('🔒 No hay usuario autenticado - redirigiendo al login');
@@ -133,6 +122,8 @@ export class AuthStateService {
    */
   private forceLogout(): void {
     console.log('🚪 Cerrando sesión automáticamente...');
+    const currentUrl = this.router.getCurrentNavigation()?.initialUrl.toString() ?? this.router.url;
+    const returnUrl = /^\/(users|admin)(\/|$)/.test(currentUrl) ? currentUrl : null;
     
     // Limpiar localStorage
     localStorage.removeItem('token');
@@ -141,8 +132,10 @@ export class AuthStateService {
     // Actualizar estado
     this.logout();
     
-    // Redirigir al login
-    this.router.navigate(['/landing']);
+    // Keep the protected destination so the user can return after signing in again.
+    this.router.navigate(['/landing'], {
+      queryParams: returnUrl ? { returnUrl } : undefined
+    });
   }
 
   /**
@@ -155,6 +148,10 @@ export class AuthStateService {
     if (error?.status === 401 || error?.error?.message?.includes('token')) {
       console.warn('🔒 Token expirado o inválido - cerrando sesión');
       this.forceLogout();
+      return;
+    }
+
+    if (error?.status === 403) {
       return;
     }
 

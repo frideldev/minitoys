@@ -51,26 +51,33 @@ export class ReportesComponent implements OnInit {
   observacionesCierre = signal<string>('');
   accionEnProceso = signal<number | null>(null);
   
-  // Fecha actual formateada
-  fechaHoy = new Date().toLocaleDateString('es-ES', { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
-  });
+  fechaSeleccionada = signal(this.obtenerFechaLocalISO());
+
+  get fechaHoy(): string {
+    const [year, month, day] = this.fechaSeleccionada().split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('es-ES', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  }
+
+  get esFechaSeleccionadaHoy(): boolean {
+    return this.fechaSeleccionada() === this.obtenerFechaLocalISO();
+  }
 
   // Computed signals para las dos tablas separadas
   ventasCompletadasDelDia = computed(() => {
     const todasLasVentas = this.ventasDelDia();
-    const hoy = new Date().toDateString();
+    const fechaSeleccionada = this.fechaSeleccionada();
     
     return todasLasVentas.filter(venta => {
-      // Solo ventas recogidas (completadas) del día de hoy
       const esRecogida = venta.recogido === true;
-      const fechaVenta = new Date(venta.fecha || venta.created_at || '').toDateString();
-      const esDelDiaDeHoy = fechaVenta === hoy;
+      const fechaVenta = this.obtenerFechaVentaISO(venta.fecha || venta.created_at || '');
+      const esDelDiaSeleccionado = fechaVenta === fechaSeleccionada;
       
-      return esRecogida && esDelDiaDeHoy;
+      return esRecogida && esDelDiaSeleccionado;
     });
   });
 
@@ -109,13 +116,35 @@ export class ReportesComponent implements OnInit {
   /**
    * Carga las ventas del día actual
    */
-  cargarVentasDelDia() {
+  cargarVentasDelDia(fecha: string = this.fechaSeleccionada()) {
     if (!this.authStateService.validateUserAndRedirect()) {
       return;
     }
     
-    console.log('🔍 Cargando ventas del día...');
-    this.cajaDiariaStateService.cargarVentasDelDia();
+    console.log('🔍 Cargando ventas del día:', fecha);
+    this.cajaDiariaStateService.cargarVentasDelDia(fecha);
+  }
+
+  cambiarFecha(fecha: string) {
+    if (!fecha) return;
+    this.fechaSeleccionada.set(fecha);
+    this.cargarVentasDelDia(fecha);
+  }
+
+  private obtenerFechaLocalISO(fecha = new Date()): string {
+    const year = fecha.getFullYear();
+    const month = String(fecha.getMonth() + 1).padStart(2, '0');
+    const day = String(fecha.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private obtenerFechaVentaISO(fecha: string): string {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      return fecha;
+    }
+
+    const parsedDate = new Date(fecha);
+    return Number.isNaN(parsedDate.getTime()) ? '' : this.obtenerFechaLocalISO(parsedDate);
   }
 
   /**

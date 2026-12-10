@@ -547,8 +547,8 @@ export class CajaDiariaService {
   /**
    * Anula una venta por su ID
    */
-  anularVenta(id: number): Observable<any> {
-    return this.http.delete(`${this.baseUrl}/ventaProductoMarco/anular/${id}`, {}).pipe(
+  anularVenta(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/venta/${id}`).pipe(
       catchError((error) => {
         console.error('❌ Error al anular venta:', error);
         throw error;

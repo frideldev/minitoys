@@ -1,7 +1,8 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { LayoutComponent } from "../../../shared/ui/layout/layout.component";
 import { InventarioStateService } from './services/inventario-state.service';
 import { InventarioModalComponent } from './components/inventario-modal/inventario-modal.component';
@@ -18,6 +19,30 @@ import { LugarStateService } from '../../../admin/services/lugar-state.service';
 import { PriceUtils } from '../../../shared/utils/price.utils';
 import { AuthService } from '../../../auth/services/auth.service';
 
+interface CatalogRequest {
+  catalogo: {
+    sucursal_id: number;
+    categoria_ids: number[] | '*';
+    subcategoria_ids: number[] | '*';
+  };
+  formato_catalogo: {
+    color_primario: string;
+    color_secundario: string;
+    sizeImage: number;
+    mostrar_nombre_categorias: boolean;
+  };
+}
+
+interface CatalogColorPreferences {
+  color_primario: string;
+  color_secundario: string;
+}
+
+const DEFAULT_CATALOG_COLORS: CatalogColorPreferences = {
+  color_primario: '#ecb113',
+  color_secundario: '#3075ab'
+};
+
 @Component({
   selector: 'app-inventario',
   standalone: true,
@@ -30,7 +55,7 @@ import { AuthService } from '../../../auth/services/auth.service';
   ],
   templateUrl: './inventario.component.html',
 })
-export class InventarioComponent implements OnInit {
+export class InventarioComponent implements OnInit, OnDestroy {
   private inventarioState = inject(InventarioStateService);
   private stockState = inject(StockStateService);
   private categoriasState = inject(CategoriasStateService);
@@ -38,18 +63,24 @@ export class InventarioComponent implements OnInit {
   private lugarState = inject(LugarStateService);
   private authService = inject(AuthService);
   private http = inject(HttpClient);
+  private sanitizer = inject(DomSanitizer);
   protected state = this.inventarioState.state;
   protected categoriasState$ = this.categoriasState.state; 
   protected subcategoriasState$ = this.subcategoriasState.state;
   protected lugarState$ = this.lugarState.state;
   showModal = false;
   showCatalogModal = false;
+  showCatalogPreview = false;
+  catalogPreviewUrl: SafeResourceUrl | null = null;
   catalogError: string | null = null;
   catalogLoading = false;
   catalogSearchControl = new FormControl('', { nonNullable: true });
+  catalogPrimaryColorControl = new FormControl(DEFAULT_CATALOG_COLORS.color_primario, { nonNullable: true });
+  catalogSecondaryColorControl = new FormControl(DEFAULT_CATALOG_COLORS.color_secundario, { nonNullable: true });
   catalogSelectedCategories = new Set<number>();
   catalogSelectedSubcategories = new Set<number>();
   catalogExpanded = new Set<number>();
+  private pdfCatalogObjectUrl: string | null = null;
   isEdit = false;
   selectedItem: any = null;
   searchControl = new FormControl('');
@@ -63,6 +94,10 @@ export class InventarioComponent implements OnInit {
     this.categoriasState.refreshData();
     this.subcategoriasState.refreshData();
     this.lugarState.refreshData();
+  }
+
+  ngOnDestroy(): void {
+    this.releaseCatalogObjectUrls();
   }
 
   protected get catalogCategorias(): Categoria[] {
@@ -131,7 +166,13 @@ export class InventarioComponent implements OnInit {
     this.catalogExpanded.clear();
     this.catalogSearchControl.setValue('');
     this.catalogError = null;
+    this.loadCatalogColorPreferences();
     this.showCatalogModal = true;
+  }
+
+  resetCatalogColors(): void {
+    this.catalogPrimaryColorControl.setValue(DEFAULT_CATALOG_COLORS.color_primario);
+    this.catalogSecondaryColorControl.setValue(DEFAULT_CATALOG_COLORS.color_secundario);
   }
 
   toggleCatalogAll(): void {
@@ -185,59 +226,137 @@ export class InventarioComponent implements OnInit {
     });
   }
 
-  openCatalog(endpoint: 'htmlCatalogo' | 'getPdfCatalogo'): void {
+  previewCatalogPdf(): void {
+    const body = this.buildCatalogRequest();
+    if (!body) return;
+
+    this.catalogError = null;
+    this.saveCatalogColorPreferences();
+    this.catalogLoading = true;
+    this.http.post(`${environment.API_URL}/v2/getPdfCatalogo`, body, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        this.catalogLoading = false;
+        if (this.pdfCatalogObjectUrl) URL.revokeObjectURL(this.pdfCatalogObjectUrl);
+        this.pdfCatalogObjectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        this.catalogPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfCatalogObjectUrl);
+        this.showCatalogModal = false;
+        this.showCatalogPreview = true;
+      },
+      error: () => {
+        this.catalogLoading = false;
+        this.catalogError = 'No se pudo generar el PDF del catálogo.';
+      }
+    });
+  }
+
+  downloadCatalogPdf(): void {
+    if (!this.pdfCatalogObjectUrl) return;
+    const link = document.createElement('a');
+    link.href = this.pdfCatalogObjectUrl;
+    link.download = 'catalogo.pdf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  closeCatalogPreview(): void {
+    this.showCatalogPreview = false;
+    this.catalogPreviewUrl = null;
+    this.catalogError = null;
+    this.releaseCatalogObjectUrls();
+  }
+
+  private buildCatalogRequest(): CatalogRequest | null {
     const idSucursal = this.currentSucursalId;
 
     if (!idSucursal) {
       this.catalogError = 'No se encontró una sucursal asociada a tu usuario.';
-      return;
+      return null;
     }
 
     const included = this.catalogCategorias.filter(c => this.catalogCategoryState(c) !== 'none');
     if (included.length === 0) {
       this.catalogError = 'Selecciona al menos una categoría o subcategoría para continuar.';
-      return;
+      return null;
     }
 
     const allCategories = included.length === this.catalogCategorias.length;
     const allSubcategories = included.every(c => this.catalogCategoryState(c) === 'all');
 
-    const body = {
+    return {
       catalogo: {
         sucursal_id: idSucursal,
         categoria_ids: allCategories ? '*' : included.map(c => Number(c.id)),
         subcategoria_ids: allSubcategories ? '*' : [...this.catalogSelectedSubcategories]
       },
       formato_catalogo: {
-        color_primario: '#efa11f',
-        color_secundario: '#8e4cff',
+        color_primario: this.catalogPrimaryColorControl.value,
+        color_secundario: this.catalogSecondaryColorControl.value,
         sizeImage: 1,
         mostrar_nombre_categorias: false
       }
     };
+  }
 
-    // Se abre la pestaña de forma síncrona para evitar el bloqueo de popups
-    const newTab = window.open('', '_blank');
-    this.catalogLoading = true;
-    this.http.post(`${environment.API_URL}/v2/${endpoint}`, body, { responseType: 'blob' }).subscribe({
-      next: (blob) => {
-        this.catalogLoading = false;
-        const type = endpoint === 'getPdfCatalogo' ? 'application/pdf' : 'text/html';
-        const url = URL.createObjectURL(new Blob([blob], { type }));
-        if (newTab) {
-          newTab.location.href = url;
-        } else {
-          window.open(url, '_blank');
-        }
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        this.showCatalogModal = false;
-      },
-      error: () => {
-        this.catalogLoading = false;
-        newTab?.close();
-        this.catalogError = 'No se pudo generar el catálogo.';
+  private loadCatalogColorPreferences(): void {
+    this.resetCatalogColors();
+    const storageKey = this.catalogColorPreferencesStorageKey();
+    if (!storageKey) return;
+
+    try {
+      const savedPreferences = localStorage.getItem(storageKey);
+      if (!savedPreferences) return;
+
+      const preferences: unknown = JSON.parse(savedPreferences);
+      if (!this.isCatalogColorPreferences(preferences)) {
+        this.catalogError = 'No se pudieron cargar los colores guardados. Se usarán los predeterminados.';
+        return;
       }
-    });
+
+      this.catalogPrimaryColorControl.setValue(preferences.color_primario);
+      this.catalogSecondaryColorControl.setValue(preferences.color_secundario);
+    } catch (error) {
+      console.error('No se pudieron cargar las preferencias de color del catálogo.', error);
+      this.catalogError = 'No se pudieron cargar los colores guardados. Se usarán los predeterminados.';
+    }
+  }
+
+  private saveCatalogColorPreferences(): void {
+    const storageKey = this.catalogColorPreferencesStorageKey();
+    if (!storageKey) return;
+
+    const preferences: CatalogColorPreferences = {
+      color_primario: this.catalogPrimaryColorControl.value,
+      color_secundario: this.catalogSecondaryColorControl.value
+    };
+
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(preferences));
+    } catch (error) {
+      console.error('No se pudieron guardar las preferencias de color del catálogo.', error);
+      this.catalogError = 'No se pudieron guardar los colores en este navegador; se generará el catálogo igualmente.';
+    }
+  }
+
+  private catalogColorPreferencesStorageKey(): string | null {
+    const userId = this.authService.getCurrentUser()?.id;
+    return typeof userId === 'number' && Number.isInteger(userId) && userId > 0
+      ? `catalog-color-preferences:v1:${userId}`
+      : null;
+  }
+
+  private isCatalogColorPreferences(value: unknown): value is CatalogColorPreferences {
+    if (typeof value !== 'object' || value === null) return false;
+    if (!('color_primario' in value) || !('color_secundario' in value)) return false;
+    const isHexColor = (color: unknown): color is string =>
+      typeof color === 'string' && /^#[\da-f]{6}$/i.test(color);
+
+    return isHexColor(value.color_primario) && isHexColor(value.color_secundario);
+  }
+
+  private releaseCatalogObjectUrls(): void {
+    if (this.pdfCatalogObjectUrl) URL.revokeObjectURL(this.pdfCatalogObjectUrl);
+    this.pdfCatalogObjectUrl = null;
   }
 
   private loadInventario() {
