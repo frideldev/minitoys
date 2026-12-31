@@ -66,4 +66,27 @@ describe('OrdenVentaComponent', () => {
     expect(component.comisionMonto()).toBe(20);
     expect(component.total()).toBe(70);
   });
+
+  it('allows selecting any active payment method in preventa even with adelanto > 0', () => {
+    formasPagoState.set({
+      formasPago: [
+        { id: 1, nombre: 'Efectivo', activo: true },
+        { id: 2, nombre: 'QR', activo: true },
+        { id: 3, nombre: 'Inactivo', activo: false }
+      ]
+    });
+
+    expect(component.esPreventa).toBeFalse();
+
+    component.setTipoVenta('preventa');
+    component.ordenForm.patchValue({ adelanto: 25 });
+
+    expect(component.esPreventa).toBeTrue();
+    expect(component.formasPagoFiltradas.map(fp => fp.nombre)).toEqual(['Efectivo', 'QR']);
+
+    component.setTipoVenta('directa');
+
+    expect(component.esPreventa).toBeFalse();
+    expect(component.ordenForm.get('adelanto')?.value).toBe(0);
+  });
 });

@@ -65,6 +65,7 @@ export class OrdenVentaComponent implements OnInit {
   @ViewChild('clienteSelector') clienteSelector?: ClienteSelectorComponent;
   selectedCliente: Cliente | null = null;
   isProcessing = false;
+  tipoVenta: 'directa' | 'preventa' = 'directa';
 
   pendingConfig: PendingConfig = {
     title: 'Órdenes Pendientes',
@@ -112,9 +113,15 @@ export class OrdenVentaComponent implements OnInit {
     return this.formasPagoState().formasPago.find(fp => fp.id === id) || null;
   }
 
-  get esPreventaFormaPago(): boolean {
-    const nombre = this.selectedFormaPago?.nombre || '';
-    return nombre.toLowerCase().replace(/[\s\-_]+/g, '').includes('preventa');
+  get esPreventa(): boolean {
+    return this.tipoVenta === 'preventa';
+  }
+
+  setTipoVenta(tipo: 'directa' | 'preventa'): void {
+    this.tipoVenta = tipo;
+    if (tipo === 'directa') {
+      this.ordenForm.patchValue({ adelanto: 0, fecha_entrega: '' });
+    }
   }
 
   get puedeCompletarOrden(): boolean {
@@ -128,14 +135,7 @@ export class OrdenVentaComponent implements OnInit {
   }
 
   get formasPagoFiltradas() {
-    const adelanto = Number(this.ordenForm.get('adelanto')?.value) || 0;
-    const activas = this.formasPagoState().formasPago.filter(fp => fp.activo);
-    if (adelanto > 0) {
-      return activas.filter(fp =>
-        (fp.nombre || '').toLowerCase().replace(/[\s\-_]+/g, '').includes('preventa')
-      );
-    }
-    return activas;
+    return this.formasPagoState().formasPago.filter(fp => fp.activo);
   }
 
   ngOnInit(): void {
@@ -170,6 +170,7 @@ export class OrdenVentaComponent implements OnInit {
 
   limpiarOrden(): void {
     this.ordenState.clear();
+    this.tipoVenta = 'directa';
     this.ordenForm.reset({ descuento: 0, adelanto: 0 });
     this.seleccionarEfectivoPredeterminado();
     this.selectedCliente = null;
@@ -205,12 +206,13 @@ export class OrdenVentaComponent implements OnInit {
     const totalBs = this.total();
 
     const totalCentavos = PriceUtils.toApi(totalBs);
-    const adelantoCentavos = PriceUtils.toApi(adelantoBs);
+    const entregado = !this.esPreventa;
+    const adelantoEfectivoBs = entregado ? 0 : adelantoBs;
+    const adelantoCentavos = PriceUtils.toApi(adelantoEfectivoBs);
     const descuentoCentavos = descuentoBs > 0 ? PriceUtils.toApi(descuentoBs) : undefined;
 
-    const entregado = !this.esPreventaFormaPago;
     const pago = entregado ? 0 : adelantoCentavos;
-    const saldo = adelantoCentavos;
+    const saldo = entregado ? 0 : adelantoCentavos;
 
     const detalles = this.ordenState.productos().map(p => ({
       idProducto: p.id,
@@ -226,7 +228,7 @@ export class OrdenVentaComponent implements OnInit {
       idSucursal: currentUser.id_sucursal,
       idFormaPago: formaPagoId,
       idUsuario: currentUser.id,
-      fechaEntrega,
+      fechaEntrega: entregado ? undefined : fechaEntrega,
       descuento: descuentoCentavos,
       detalles,
     };
@@ -264,13 +266,14 @@ export class OrdenVentaComponent implements OnInit {
     if (result.success) {
       alert(entregado
         ? '✅ Venta completada y registrada exitosamente.'
-        : adelantoBs > 0
-          ? `💰 Preventa registrada con adelanto de Bs ${adelantoBs}.`
+        : adelantoEfectivoBs > 0
+          ? `💰 Preventa registrada con adelanto de Bs ${adelantoEfectivoBs}.`
           : '📝 Preventa registrada. El cliente pagará al recoger.'
       );
       this.ventasStateService.refreshData();
       this.ordenState.clear();
       this.orderCompleted.emit();
+      this.tipoVenta = 'directa';
       this.ordenForm.reset({ descuento: 0, adelanto: 0 });
       this.seleccionarEfectivoPredeterminado();
       this.selectedCliente = null;
